@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>电影榜单</h1>
+<form method="get"><label>榜单 <select name="basis"><option value="local" {% if result.basis == 'local' %}selected{% endif %}>本站高分榜（5 分制）</option><option value="source" {% if result.basis == 'source' %}selected{% endif %}>豆瓣来源榜（10 分制）</option></select></label><button type="submit">查看</button></form>
+<ol>{% for movie in result["items"] %}<li><a href="{{ url_for('detail', movie_id=movie.id) }}">{{ movie.title }}</a> — {% if result.basis == 'local' %}{{ movie.rating_stats.average }} / 5（{{ movie.rating_stats.rating_count }} 人）{% else %}{{ movie.source_rating.average }} / 10（{{ movie.source_rating.rating_count }} 人）{% endif %}</li>{% else %}<li>暂无本站评分。可以选择豆瓣来源榜查看。</li>{% endfor %}</ol>
+{% endblock %}

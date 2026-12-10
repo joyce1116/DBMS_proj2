@@ -1,4 +1,4 @@
--- 核心表草案，适用于 PostgreSQL 14 及以上版本。
+-- 核心表定义，适用于 PostgreSQL 14 及以上版本。
 -- 在空数据库或测试专用 schema 内执行；事务由调用方统一管理。
 
 CREATE TABLE users (

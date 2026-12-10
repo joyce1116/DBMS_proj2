@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>电影</h1>
+<form method="get">
+  <label>名称 <input name="q" value="{{ keyword }}" placeholder="输入电影名称" maxlength="200"></label>
+  <label>分类 <select name="tag"><option value="">全部分类</option>{% for tag in tags %}<option value="{{ tag.name }}" {% if selected_tag == tag.name %}selected{% endif %}>{{ tag.name }}（{{ tag.movie_count }}）</option>{% endfor %}</select></label>
+  <button type="submit">查询</button><a href="{{ url_for('index') }}">清除筛选</a>
+</form>
+<p>共 {{ result.total }} 部电影</p>
+<table>
+  <thead><tr><th>电影</th><th>年代</th><th>分类</th><th>豆瓣来源 / 10</th><th>本站 / 5</th></tr></thead>
+  <tbody>{% for movie in result["items"] %}<tr>
+    <td><a href="{{ url_for('detail', movie_id=movie.id) }}">{{ movie.title }}</a><br><span class="muted">{{ movie.directors | join(' / ') }}</span></td>
+    <td>{{ movie.release_year }}</td><td>{{ movie.tags | join(' / ') }}</td><td>{{ movie.source_rating.average }}</td>
+    <td>{% if movie.rating_stats.average is not none %}{{ movie.rating_stats.average }}（{{ movie.rating_stats.rating_count }} 人）{% else %}暂无评分{% endif %}</td>
+  </tr>{% else %}<tr><td colspan="5">没有找到符合条件的电影。</td></tr>{% endfor %}</tbody>
+</table>
+<p>第 {{ result.page }} 页
+{% if result.page > 1 %}<a href="{{ url_for('index', q=keyword, tag=selected_tag, page=result.page - 1, page_size=result.page_size) }}">上一页</a>{% endif %}
+{% if result.page * result.page_size < result.total %}<a href="{{ url_for('index', q=keyword, tag=selected_tag, page=result.page + 1, page_size=result.page_size) }}">下一页</a>{% endif %}</p>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ movie.title }} · 新豆瓣{% endblock %}
+{% block content %}
+<h1>{{ movie.title }}</h1>
+<p>{{ movie.release_year }} · 导演：{{ movie.directors | join(' / ') }}</p>
+<p>分类：{{ movie.tags | join(' / ') }}</p>
+<p>豆瓣来源评分：{{ movie.source_rating.average }} / 10（{{ movie.source_rating.rating_count }} 人） · <a href="{{ movie.source_url }}" rel="noreferrer" target="_blank">来源页面</a></p>
+<p>本站评分：{% if movie.rating_stats.average is not none %}{{ movie.rating_stats.average }} / 5{% else %}暂无评分{% endif %}，{{ movie.rating_stats.rating_count }} 人打分</p>
+<p>{% for star, count in movie.rating_stats.distribution.items() %}{{ star }} 星：{{ count }} 人{% if not loop.last %} · {% endif %}{% endfor %}</p>
+<h2>简介</h2><p class="summary">{{ movie.summary }}</p>
+<h2>本站短评</h2>
+{% for comment in movie.local_comments %}<article class="comment"><strong>{{ comment.author_display_name }}</strong> · {% if comment.rating is not none %}{{ comment.rating }} 星{% else %}未标星{% endif %}<p>{{ comment.content }}</p></article>{% else %}<p class="muted">暂无本站短评。</p>{% endfor %}
+<h2>豆瓣来源示例短评</h2>
+{% for comment in movie.source_comments %}<article class="comment"><strong>{{ comment.author_display_name }}</strong> · {% if comment.rating is not none %}{{ comment.rating }} 星{% else %}未标星{% endif %}<p>{{ comment.content }}</p></article>{% else %}<p class="muted">暂无来源短评。</p>{% endfor %}
+{% endblock %}

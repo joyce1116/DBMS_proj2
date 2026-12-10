@@ -25,7 +25,7 @@ def connection_settings() -> dict:
     username = setting("PGUSER")
     password = setting("PGPASSWORD")
     if not database or not username or password == "replace_with_your_password":
-        raise DatabaseConfigError("请在项目 .env 中填写专用测试库的 PGDATABASE、PGUSER 和 PGPASSWORD")
+        raise DatabaseConfigError("请在项目 .env 中填写项目数据库的 PGDATABASE、PGUSER 和 PGPASSWORD")
     return {
         "host": setting("PGHOST", "127.0.0.1"),
         "port": setting("PGPORT", "5432"),
@@ -38,5 +38,7 @@ def connection_settings() -> dict:
     }
 
 
-def connect(*, autocommit: bool = False) -> psycopg.Connection:
-    return psycopg.connect(**connection_settings(), autocommit=autocommit)
+def connect(*, autocommit: bool = False, read_only: bool = False) -> psycopg.Connection:
+    connection = psycopg.connect(**connection_settings(), autocommit=autocommit)
+    connection.read_only = read_only
+    return connection
