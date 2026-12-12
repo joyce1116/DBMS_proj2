@@ -8,8 +8,9 @@ from psycopg import sql
 from .data import DataError, validate_dataset
 
 
-SCHEMA_FILE = Path(__file__).resolve().parent.parent / "schema.sql"
-SCHEMA_VERSION = 1
+MIGRATION_ROOT = Path(__file__).resolve().parent.parent / "migrations"
+MIGRATIONS = ((1, MIGRATION_ROOT / "001_core.sql"), (2, MIGRATION_ROOT / "002_sessions.sql"))
+SCHEMA_VERSION = MIGRATIONS[-1][0]
 
 
 def initialize_database(connection) -> bool:
@@ -18,22 +19,28 @@ def initialize_database(connection) -> bool:
         connection.execute("SELECT pg_advisory_xact_lock(hashtext(current_schema()), hashtext('new_douban_schema'))")
         exists = connection.execute("SELECT to_regclass('schema_migrations') IS NOT NULL").fetchone()[0]
         if exists:
-            versions = connection.execute("SELECT version FROM schema_migrations ORDER BY version").fetchall()
-            if versions != [(SCHEMA_VERSION,)]:
+            versions = [row[0] for row in connection.execute("SELECT version FROM schema_migrations ORDER BY version").fetchall()]
+            expected = [version for version, path in MIGRATIONS]
+            if versions != expected[:len(versions)]:
                 raise DataError("数据库结构版本与程序不一致，请检查迁移记录")
-            return False
-        occupied = connection.execute(
-            "SELECT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'v', 'm', 'S'))"
-        ).fetchone()[0]
-        if occupied:
-            raise DataError("目标 schema 已有数据对象且没有迁移记录，请使用空的项目 schema 初始化")
-        connection.execute(SCHEMA_FILE.read_text(encoding="utf-8"), prepare=False)
-        connection.execute("""CREATE TABLE schema_migrations (
-            version INTEGER PRIMARY KEY,
-            applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-        )""")
-        connection.execute("INSERT INTO schema_migrations (version) VALUES (%s)", (SCHEMA_VERSION,))
-    return True
+        else:
+            occupied = connection.execute(
+                "SELECT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'v', 'm', 'S'))"
+            ).fetchone()[0]
+            if occupied:
+                raise DataError("目标 schema 已有数据对象且没有迁移记录，请使用空的项目 schema 初始化")
+            connection.execute("""CREATE TABLE schema_migrations (
+                version INTEGER PRIMARY KEY,
+                applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )""")
+            versions = []
+        applied = False
+        for version, path in MIGRATIONS:
+            if version not in versions:
+                connection.execute(path.read_text(encoding="utf-8"), prepare=False)
+                connection.execute("INSERT INTO schema_migrations (version) VALUES (%s)", (version,))
+                applied = True
+    return applied
 
 
 def _named_entity(connection, table: str, name: str) -> int:

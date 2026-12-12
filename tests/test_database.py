@@ -71,13 +71,13 @@ class DatabaseTests(unittest.TestCase):
             with self.connection.transaction():
                 self.execute(query, parameters)
 
-    def test_nine_tables_and_statistics_view(self):
+    def test_core_tables_and_statistics_view(self):
         tables = self.execute(
             "SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'"
         ).fetchall()
         self.assertEqual({row[0] for row in tables}, {
             "users", "movies", "directors", "movie_directors", "tags", "movie_tags",
-            "source_comments", "reviews", "movie_marks",
+            "source_comments", "reviews", "movie_marks", "sessions",
         })
         self.assertEqual(self.stats(), (None, 0, 0, 0, 0, 0, 0))
 

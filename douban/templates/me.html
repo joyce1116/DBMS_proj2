@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block content %}<h1>{{ records.user.nickname }}的个人记录</h1>
+<h2>评分与短评</h2><ul>{% for review in records.reviews %}<li><a href="{{ url_for('detail', movie_id=review.movie_id) }}">{{ review.title }}</a> · {% if review.rating is not none %}{{ review.rating }} 星{% else %}未标星{% endif %}<p>{{ review.content or '' }}</p></li>{% else %}<li>暂无评分或短评。</li>{% endfor %}</ul>
+<h2>标记过的电影</h2><ul>{% for mark in records.marks %}<li><a href="{{ url_for('detail', movie_id=mark.movie_id) }}">{{ mark.title }}</a> · {{ {'wish':'想看', 'watching':'在看', 'watched':'看过'}[mark.status] }}</li>{% else %}<li>暂无标记。</li>{% endfor %}</ul>{% endblock %}

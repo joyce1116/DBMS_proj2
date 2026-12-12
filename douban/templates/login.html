@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}<h1>登录</h1><form method="post" style="display:block">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<p><label>用户名 <input name="username" maxlength="50" required autocomplete="username"></label></p>
+<p><label>密码 <input name="password" type="password" maxlength="128" required autocomplete="current-password"></label></p>
+<button type="submit">登录</button></form><a href="{{ url_for('register_page') }}">注册账号</a>{% endblock %}

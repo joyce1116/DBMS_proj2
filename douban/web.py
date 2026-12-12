@@ -1,4 +1,4 @@
-"""本地浏览页面和 GET 查询接口。"""
+"""本地电影浏览、账号与个人操作。"""
 
 import re
 
@@ -8,12 +8,20 @@ from werkzeug.exceptions import HTTPException
 
 from .database import DatabaseConfigError, connect
 from .queries import QueryError, list_movies, list_tags, movie_detail, rankings
+from .interactions import own_review
+from .account_routes import configure_accounts
 
 
 def create_app(*, connection_factory=None, close_connections=True) -> Flask:
     app = Flask(__name__)
     app.json.ensure_ascii = False
-    factory = connection_factory or (lambda: connect(read_only=True))
+    app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
+
+    def default_connection():
+        writable = request.method not in ("GET", "HEAD") or request.endpoint in ("login_page", "register_page", "api_session")
+        return connect(autocommit=True, read_only=not writable)
+
+    factory = connection_factory or default_connection
 
     def database():
         if "database" not in g:
@@ -97,10 +105,17 @@ def create_app(*, connection_factory=None, close_connections=True) -> Flask:
 
     @app.get("/movies/<int:movie_id>")
     def detail(movie_id):
-        return render_template("movie.html", movie=find_movie(movie_id))
+        movie = find_movie(movie_id)
+        previous, status = None, ""
+        if g.current_user:
+            previous = own_review(database(), g.current_user["id"], movie_id)
+            row = database().execute("SELECT status FROM movie_marks WHERE user_id = %s AND movie_id = %s", (g.current_user["id"], movie_id)).fetchone()
+            status = row[0] if row else ""
+        return render_template("movie.html", movie=movie, own_review=previous, mark_status=status)
 
     @app.get("/rankings")
     def ranking_page():
         return render_template("rankings.html", result=ranking_results())
 
+    configure_accounts(app, database, error_response)
     return app

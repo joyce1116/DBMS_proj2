@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}<h1>注册</h1><form method="post" style="display:block">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<p><label>用户名 <input name="username" maxlength="50" required autocomplete="username"></label></p>
+<p><label>昵称 <input name="nickname" maxlength="80" required autocomplete="nickname"></label></p>
+<p><label>密码 <input name="password" type="password" minlength="8" maxlength="128" required autocomplete="new-password"></label></p>
+<p class="muted">密码为 8～128 个字符，注册成功后自动登录。</p><button type="submit">注册</button></form>{% endblock %}

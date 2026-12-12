@@ -13,7 +13,8 @@
   </style>
 </head>
 <body>
-  <nav><strong>新豆瓣</strong><a href="{{ url_for('index') }}">电影</a><a href="{{ url_for('ranking_page') }}">榜单</a></nav>
+  <nav><strong>新豆瓣</strong><a href="{{ url_for('index') }}">电影</a><a href="{{ url_for('ranking_page') }}">榜单</a>
+  {% if current_user %}<a href="{{ url_for('personal_page') }}">{{ current_user.nickname }}的记录</a><form method="post" action="{{ url_for('logout_page') }}" style="margin:0"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">退出登录</button></form>{% else %}<a href="{{ url_for('login_page') }}">登录</a><a href="{{ url_for('register_page') }}">注册</a>{% endif %}</nav>
   {% block content %}{% endblock %}
 </body>
 </html>

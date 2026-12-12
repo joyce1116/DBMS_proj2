@@ -8,6 +8,14 @@
 <p>本站评分：{% if movie.rating_stats.average is not none %}{{ movie.rating_stats.average }} / 5{% else %}暂无评分{% endif %}，{{ movie.rating_stats.rating_count }} 人打分</p>
 <p>{% for star, count in movie.rating_stats.distribution.items() %}{{ star }} 星：{{ count }} 人{% if not loop.last %} · {% endif %}{% endfor %}</p>
 <h2>简介</h2><p class="summary">{{ movie.summary }}</p>
+{% if current_user %}
+<h2>我的记录</h2>
+<form method="post" action="{{ url_for('save_mark_page', movie_id=movie.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>状态 <select name="status">{% for value, label in [('', '未标记'), ('wish', '想看'), ('watching', '在看'), ('watched', '看过')] %}<option value="{{ value }}" {% if mark_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><button type="submit">保存状态</button></form>
+<form method="post" action="{{ url_for('save_review_page', movie_id=movie.id) }}" style="display:block"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label>评分 <select name="rating"><option value="">未打星</option>{% for star in range(1, 6) %}<option value="{{ star }}" {% if own_review and own_review.rating == star %}selected{% endif %}>{{ star }} 星</option>{% endfor %}</select></label>
+<p><label>短评<br><textarea name="content" rows="4" maxlength="1000" style="width:95%">{{ own_review.content if own_review and own_review.content else '' }}</textarea></label></p><button type="submit">保存评分与短评</button></form>
+{% if own_review %}<form method="post" action="{{ url_for('delete_review_page', review_id=own_review.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">删除我的评分与短评</button></form>{% endif %}
+{% else %}<p><a href="{{ url_for('login_page') }}">登录</a>后可以评分、短评和标记观看状态。</p>{% endif %}
 <h2>本站短评</h2>
 {% for comment in movie.local_comments %}<article class="comment"><strong>{{ comment.author_display_name }}</strong> · {% if comment.rating is not none %}{{ comment.rating }} 星{% else %}未标星{% endif %}<p>{{ comment.content }}</p></article>{% else %}<p class="muted">暂无本站短评。</p>{% endfor %}
 <h2>豆瓣来源示例短评</h2>
