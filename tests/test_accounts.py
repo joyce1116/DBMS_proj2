@@ -223,7 +223,7 @@ class MigrationTests(PostgresCase):
             self.assertEqual(database_counts(self.connection), before)
             self.assertEqual(self.execute("SELECT content FROM reviews").fetchone()[0], "升级前短评")
             self.assertEqual(self.execute("SELECT status FROM movie_marks").fetchone()[0], "watched")
-            self.assertEqual(self.execute("SELECT version FROM schema_migrations ORDER BY version").fetchall(), [(1,), (2,)])
+            self.assertEqual(self.execute("SELECT version FROM schema_migrations ORDER BY version").fetchall(), [(1,), (2,), (3,)])
             self.assertFalse(initialize_database(self.connection))
             self.assertEqual(self.execute("SELECT count(*) FROM sessions").fetchone()[0], 0)
             columns = self.execute("SELECT table_name, column_name, data_type, is_nullable FROM information_schema.columns WHERE table_schema = current_schema() AND table_name <> 'schema_migrations' ORDER BY table_name, ordinal_position").fetchall()

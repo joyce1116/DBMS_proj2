@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}<h1>{{ profile.nickname }}</h1><p>@{{ profile.username }} · 关注 {{ profile.following_count }} 人 · 粉丝 {{ profile.follower_count }} 人</p>
+{% if current_user and current_user.id != profile.id %}<form method="post" action="{{ url_for('follow_page', target_id=profile.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="{{ 'unfollow' if profile.is_following else 'follow' }}"><button type="submit">{{ '取消关注' if profile.is_following else '关注' }}</button></form>{% endif %}
+<h2>创建的片单</h2><ul>{% for collection in collections %}<li><a href="{{ url_for('collection_page', collection_id=collection.id) }}">{{ collection.title }}</a></li>{% else %}<li>暂无片单。</li>{% endfor %}</ul>
+<h2>关注列表</h2><ul>{% for person in following %}<li><a href="{{ url_for('profile_page', target_id=person.id) }}">{{ person.nickname }}</a></li>{% else %}<li>暂无关注。</li>{% endfor %}</ul>
+<h2>粉丝列表</h2><ul>{% for person in followers %}<li><a href="{{ url_for('profile_page', target_id=person.id) }}">{{ person.nickname }}</a></li>{% else %}<li>暂无粉丝。</li>{% endfor %}</ul>{% endblock %}

@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block content %}<h1>片单</h1>
+{% if current_user %}<h2>创建片单</h2><form method="post" style="display:block"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><p><label>名称 <input name="title" maxlength="100" required></label></p><p><label>简介<br><textarea name="description" maxlength="2000" rows="3" style="width:95%"></textarea></label></p><button type="submit">创建</button></form>{% else %}<p><a href="{{ url_for('login_page') }}">登录</a>后可以创建片单。</p>{% endif %}
+<h2>大家的片单</h2><ul>{% for collection in collections %}<li><a href="{{ url_for('collection_page', collection_id=collection.id) }}">{{ collection.title }}</a> · <a href="{{ url_for('profile_page', target_id=collection.owner_id) }}">{{ collection.owner_nickname }}</a> · {{ collection.item_count }} 部</li>{% else %}<li>暂无片单。</li>{% endfor %}</ul>{% endblock %}

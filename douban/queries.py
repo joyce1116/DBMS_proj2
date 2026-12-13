@@ -63,7 +63,7 @@ def list_tags(connection) -> list[dict]:
             GROUP BY t.id ORDER BY t.name""").fetchall()
 
 
-def movie_detail(connection, movie_id: int) -> dict | None:
+def movie_detail(connection, movie_id: int, viewer_id: int | None = None) -> dict | None:
     with connection.cursor(row_factory=dict_row) as cursor:
         row = cursor.execute(MOVIE_SELECT + " WHERE m.id = %s", (movie_id,)).fetchone()
         if row is None:
@@ -72,8 +72,11 @@ def movie_detail(connection, movie_id: int) -> dict | None:
         result["source_comments"] = cursor.execute("""SELECT id, source_comment_id, author_display_name, content, rating
             FROM source_comments WHERE movie_id = %s ORDER BY id""", (movie_id,)).fetchall()
         result["local_comments"] = cursor.execute("""SELECT r.id, r.user_id, u.nickname AS author_display_name,
-            r.content, r.rating, r.created_at FROM reviews r JOIN users u ON u.id = r.user_id
-            WHERE r.movie_id = %s AND r.content IS NOT NULL ORDER BY r.created_at DESC, r.id DESC""", (movie_id,)).fetchall()
+            r.content, r.rating, r.created_at,
+            (SELECT count(*) FROM review_likes l WHERE l.review_id = r.id) AS like_count,
+            EXISTS (SELECT 1 FROM review_likes l WHERE l.review_id = r.id AND l.user_id = %s) AS liked_by_me
+            FROM reviews r JOIN users u ON u.id = r.user_id
+            WHERE r.movie_id = %s AND r.content IS NOT NULL ORDER BY r.created_at DESC, r.id DESC""", (viewer_id, movie_id)).fetchall()
     for comment in result["source_comments"] + result["local_comments"]:
         comment["rating"] = None if comment["rating"] is None else int(comment["rating"])
         if "created_at" in comment:

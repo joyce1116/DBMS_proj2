@@ -17,7 +17,7 @@ class ImportTests(PostgresCase):
             self.execute(sql.SQL("SET LOCAL search_path TO {}").format(sql.Identifier(name)))
             self.assertTrue(initialize_database(self.connection))
             self.assertFalse(initialize_database(self.connection))
-            self.assertEqual(self.execute("SELECT version FROM schema_migrations ORDER BY version").fetchall(), [(1,), (2,)])
+            self.assertEqual(self.execute("SELECT version FROM schema_migrations ORDER BY version").fetchall(), [(1,), (2,), (3,)])
             self.assertEqual(database_counts(self.connection)["movies"], 0)
 
     def test_nonempty_schema_and_unknown_version_are_rejected(self):

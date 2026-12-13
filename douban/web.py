@@ -10,6 +10,7 @@ from .database import DatabaseConfigError, connect
 from .queries import QueryError, list_movies, list_tags, movie_detail, rankings
 from .interactions import own_review
 from .account_routes import configure_accounts
+from .community_routes import configure_community
 
 
 def create_app(*, connection_factory=None, close_connections=True) -> Flask:
@@ -36,7 +37,7 @@ def create_app(*, connection_factory=None, close_connections=True) -> Flask:
 
     def integer_argument(name, default, minimum, maximum):
         value = request.args.get(name, str(default))
-        if not re.fullmatch(r"[0-9]+", value) or len(value) > 10 or not minimum <= int(value) <= maximum:
+        if not re.fullmatch(r"[0-9]+", value) or len(value) > len(str(maximum)) or not minimum <= int(value) <= maximum:
             raise QueryError(f"{name} 需为 {minimum}～{maximum} 的整数")
         return int(value)
 
@@ -52,7 +53,7 @@ def create_app(*, connection_factory=None, close_connections=True) -> Flask:
     def find_movie(movie_id):
         if movie_id < 1 or movie_id > 9223372036854775807:
             abort(404)
-        result = movie_detail(database(), movie_id)
+        result = movie_detail(database(), movie_id, g.current_user["id"] if g.current_user else None)
         if result is None:
             abort(404)
         return result
@@ -118,4 +119,5 @@ def create_app(*, connection_factory=None, close_connections=True) -> Flask:
         return render_template("rankings.html", result=ranking_results())
 
     configure_accounts(app, database, error_response)
+    configure_community(app, database, integer_argument)
     return app

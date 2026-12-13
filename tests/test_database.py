@@ -78,6 +78,7 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual({row[0] for row in tables}, {
             "users", "movies", "directors", "movie_directors", "tags", "movie_tags",
             "source_comments", "reviews", "movie_marks", "sessions",
+            "collections", "collection_items", "review_likes", "follows",
         })
         self.assertEqual(self.stats(), (None, 0, 0, 0, 0, 0, 0))
 

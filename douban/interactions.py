@@ -103,4 +103,5 @@ def personal_records(connection, user):
             WHERE r.user_id = %s ORDER BY r.updated_at DESC, r.id DESC""", (user["id"],)).fetchall()
         marks = cursor.execute("""SELECT mm.movie_id, mm.status, m.title FROM movie_marks mm
             JOIN movies m ON m.id = mm.movie_id WHERE mm.user_id = %s ORDER BY mm.updated_at DESC, mm.movie_id""", (user["id"],)).fetchall()
-    return {"user": user, "reviews": [serialize_review(row) for row in reviews], "marks": marks}
+        collections = cursor.execute("SELECT id, title, description FROM collections WHERE owner_id = %s ORDER BY created_at DESC, id DESC", (user["id"],)).fetchall()
+    return {"user": user, "reviews": [serialize_review(row) for row in reviews], "marks": marks, "collections": collections}

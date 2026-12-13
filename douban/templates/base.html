@@ -6,7 +6,7 @@
   <title>{% block title %}新豆瓣{% endblock %}</title>
   <style>
     body { max-width: 1000px; margin: 30px auto; padding: 0 18px; font-family: sans-serif; line-height: 1.7; color: #222; }
-    a { color: #17643b; } nav { display: flex; gap: 20px; border-bottom: 1px solid #ddd; padding-bottom: 12px; }
+    a { color: #17643b; } nav { display: flex; flex-wrap: wrap; gap: 20px; border-bottom: 1px solid #ddd; padding-bottom: 12px; }
     table { width: 100%; border-collapse: collapse; } th, td { padding: 10px 8px; border-bottom: 1px solid #ddd; text-align: left; }
     input, select, button { padding: 7px; font: inherit; } form { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0; }
     .muted { color: #666; } .comment { border-bottom: 1px solid #ddd; padding: 12px 0; } .summary, .comment p { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -14,6 +14,7 @@
 </head>
 <body>
   <nav><strong>新豆瓣</strong><a href="{{ url_for('index') }}">电影</a><a href="{{ url_for('ranking_page') }}">榜单</a>
+  <a href="{{ url_for('collections_page') }}">片单</a><a href="{{ url_for('community_page') }}">社区</a>
   {% if current_user %}<a href="{{ url_for('personal_page') }}">{{ current_user.nickname }}的记录</a><form method="post" action="{{ url_for('logout_page') }}" style="margin:0"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">退出登录</button></form>{% else %}<a href="{{ url_for('login_page') }}">登录</a><a href="{{ url_for('register_page') }}">注册</a>{% endif %}</nav>
   {% block content %}{% endblock %}
 </body>

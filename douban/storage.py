@@ -9,7 +9,8 @@ from .data import DataError, validate_dataset
 
 
 MIGRATION_ROOT = Path(__file__).resolve().parent.parent / "migrations"
-MIGRATIONS = ((1, MIGRATION_ROOT / "001_core.sql"), (2, MIGRATION_ROOT / "002_sessions.sql"))
+MIGRATIONS = ((1, MIGRATION_ROOT / "001_core.sql"), (2, MIGRATION_ROOT / "002_sessions.sql"),
+              (3, MIGRATION_ROOT / "003_community.sql"))
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 
 

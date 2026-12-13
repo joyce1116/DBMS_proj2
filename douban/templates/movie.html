@@ -17,7 +17,8 @@
 {% if own_review %}<form method="post" action="{{ url_for('delete_review_page', review_id=own_review.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">删除我的评分与短评</button></form>{% endif %}
 {% else %}<p><a href="{{ url_for('login_page') }}">登录</a>后可以评分、短评和标记观看状态。</p>{% endif %}
 <h2>本站短评</h2>
-{% for comment in movie.local_comments %}<article class="comment"><strong>{{ comment.author_display_name }}</strong> · {% if comment.rating is not none %}{{ comment.rating }} 星{% else %}未标星{% endif %}<p>{{ comment.content }}</p></article>{% else %}<p class="muted">暂无本站短评。</p>{% endfor %}
+{% for comment in movie.local_comments %}<article class="comment"><a href="{{ url_for('profile_page', target_id=comment.user_id) }}">{{ comment.author_display_name }}</a> · {% if comment.rating is not none %}{{ comment.rating }} 星{% else %}未标星{% endif %}<p>{{ comment.content }}</p><span>有用 {{ comment.like_count }}</span>
+{% if current_user and current_user.id != comment.user_id %}<form method="post" action="{{ url_for('like_page', review_id=comment.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="{{ 'unlike' if comment.liked_by_me else 'like' }}"><button type="submit">{{ '取消有用' if comment.liked_by_me else '有用' }}</button></form>{% endif %}</article>{% else %}<p class="muted">暂无本站短评。</p>{% endfor %}
 <h2>豆瓣来源示例短评</h2>
 {% for comment in movie.source_comments %}<article class="comment"><strong>{{ comment.author_display_name }}</strong> · {% if comment.rating is not none %}{{ comment.rating }} 星{% else %}未标星{% endif %}<p>{{ comment.content }}</p></article>{% else %}<p class="muted">暂无来源短评。</p>{% endfor %}
 {% endblock %}
