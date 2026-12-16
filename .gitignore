@@ -4,3 +4,4 @@ __pycache__/
 .env
 tmp/
 process/
+report2.md
