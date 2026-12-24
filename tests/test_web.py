@@ -101,6 +101,25 @@ class WebTests(PostgresCase):
         self.assertEqual(detail["rating_stats"]["distribution"]["5"], 2)
         self.assertEqual(len(detail["local_comments"]), 2)
 
+    def test_local_rankings_use_unrounded_average_before_limit(self):
+        users = [row[0] for row in self.execute(
+            """INSERT INTO users (username, password_hash, nickname)
+               SELECT 'voter' || i, 'test_hash', 'voter' || i FROM generate_series(1, 250) i RETURNING id"""
+        ).fetchall()]
+        a, b, c, d = [row[0] for row in self.execute("SELECT id FROM movies ORDER BY id LIMIT 4")]
+        # A 均分 3.996，B 均分 4。C 与 D 的均分为 4.25 和 4.2，不能用整数除法。
+        for movie_id, ratings in [(a, [3] + [4] * 249), (b, [4]), (c, [5, 4, 4, 4]), (d, [5, 4, 4, 4, 4])]:
+            with self.connection.cursor() as cursor:
+                cursor.executemany("INSERT INTO reviews (user_id, movie_id, rating) VALUES (%s, %s, %s)",
+                                   [(uid, movie_id, rating) for uid, rating in zip(users, ratings)])
+        ranked = self.client.get("/api/rankings").json["items"]
+        self.assertEqual([row["id"] for row in ranked], [c, d, b, a])
+        self.assertEqual([row["rating_stats"]["average"] for row in ranked], [4.25, 4.2, 4.0, 4.0])
+        self.assertEqual(self.client.get("/api/rankings?limit=3").json["items"], ranked[:3])
+        html = BeautifulSoup(self.client.get("/rankings").text, "html.parser")
+        self.assertEqual([link["href"] for link in html.select("ol a")],
+                         [f"/movies/{mid}" for mid in (c, d, b, a)])
+
     def test_invalid_parameters_and_not_found(self):
         for path in ("/api/movies?page=0", "/api/movies?page=abc", "/api/movies?page_size=101", "/api/rankings?basis=unknown", "/api/rankings?limit=0"):
             with self.subTest(path=path):

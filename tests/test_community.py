@@ -140,6 +140,68 @@ class CommunityTests(PostgresCase):
         self.assertEqual(self.write("DELETE", path).status_code, 204)
         self.assertEqual(self.client.get(f"/api/users/{self.ids[1]}").json["follower_count"], 0)
 
+    def create_large_network(self):
+        self.execute("""INSERT INTO users (username, password_hash, nickname)
+                        SELECT 'guest' || i, 'test_hash', 'guest' || i FROM generate_series(1, 99) i""")
+        # 同一事务中所有关注时间相同，第二排序键必须稳定。
+        owner = self.ids[0]
+        self.execute("INSERT INTO follows (follower_id, followed_id) SELECT %s, id FROM users WHERE id <> %s",
+                     (owner, owner))
+        self.execute("INSERT INTO follows (follower_id, followed_id) SELECT id, %s FROM users WHERE id <> %s",
+                     (owner, owner))
+        return [row[0] for row in self.execute("SELECT id FROM users ORDER BY id")]
+
+    def test_user_and_connection_api_pagination(self):
+        ids = self.create_large_network()
+        for path, expected in [("/api/users", ids), (f"/api/users/{ids[0]}/following", ids[1:]),
+                               (f"/api/users/{ids[0]}/followers", ids[1:])]:
+            with self.subTest(path=path):
+                self.assertEqual(len(self.guest.get(path).json["items"]), 20)
+                first = self.guest.get(path + "?limit=100").json
+                second = self.guest.get(path + "?page=2&page_size=100").json
+                self.assertEqual((first["page"], first["page_size"], first["total"]), (1, 100, len(expected)))
+                self.assertEqual((second["page"], second["page_size"], second["total"]), (2, 100, len(expected)))
+                self.assertEqual([item["id"] for item in first["items"]], expected[:100])
+                self.assertEqual([item["id"] for item in second["items"]], expected[100:])
+                self.assertEqual(self.guest.get(path + "?page=2&limit=100").json, second)
+                self.assertEqual(self.guest.get(path + "?page=3&limit=100").json["items"], [])
+
+    def test_profile_independent_pages_and_community_navigation(self):
+        ids = self.create_large_network()
+
+        def page(url):
+            response = self.guest.get(url)
+            self.assertEqual(response.status_code, 200)
+            return BeautifulSoup(response.text, "html.parser")
+
+        first = page(f"/users/{ids[0]}")
+        following = page(first.select_one('#following a[rel="next"]')["href"])
+        self.assertEqual(len(following.select("#following li")), 1)
+        self.assertEqual(len(following.select("#followers li")), 100)
+        both = page(following.select_one('#followers a[rel="next"]')["href"])
+        for section in ("following", "followers"):
+            self.assertEqual([a["href"] for a in both.select(f"#{section} li a")], [f"/users/{ids[-1]}"])
+            self.assertIsNone(both.select_one(f'#{section} a[rel="next"]'))
+        back = page(both.select_one('#following a[rel="prev"]')["href"])
+        self.assertEqual(len(back.select("#following li")), 100)
+        self.assertEqual(len(back.select("#followers li")), 1)
+        directory = page(page("/community").select_one('a[rel="next"]')["href"])
+        self.assertEqual([a["href"] for a in directory.select("ul li a")], [f"/users/{uid}" for uid in ids[100:]])
+        self.assertIsNone(directory.select_one('a[rel="next"]'))
+        self.assertEqual(len(page(directory.select_one('a[rel="prev"]')["href"]).select("ul li")), 100)
+
+    def test_user_page_validation_and_empty_lists(self):
+        owner = self.ids[0]
+        for url in ("/api/users?page=0", "/api/users?page_size=101", "/community?page=-1",
+                    f"/api/users/{owner}/following?page=x", f"/api/users/{owner}/followers?limit=0",
+                    f"/users/{owner}?following_page=0", f"/users/{owner}?followers_page=1000001"):
+            with self.subTest(url=url):
+                self.assertEqual(self.guest.get(url).status_code, 400)
+        for direction in ("following", "followers"):
+            self.assertEqual(self.guest.get(f"/api/users/{owner}/{direction}").json,
+                             {"items": [], "page": 1, "page_size": 20, "total": 0})
+            self.assertEqual(self.guest.get(f"/api/users/9223372036854775807/{direction}").status_code, 404)
+
     def test_follow_sql_self_duplicate_and_invalid_target(self):
         self.assertEqual(self.write("POST", f"/api/users/{self.ids[0]}/follow").status_code, 400)
         self.assertEqual(self.write("POST", "/api/users/9223372036854775807/follow").status_code, 404)

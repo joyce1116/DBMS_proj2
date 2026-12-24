@@ -1,6 +1,31 @@
 {% extends "base.html" %}
+{% macro page_link(section, number) -%}
+  {{ url_for('profile_page', target_id=profile.id, _anchor=section,
+             following_page=number if section == 'following' else following.page,
+             followers_page=number if section == 'followers' else followers.page) }}
+{%- endmacro %}
+{% macro people_list(section, label, result) %}
+<section id="{{ section }}">
+  <h2>{{ label }}列表</h2>
+  <ul>
+    {% for person in result["items"] %}
+    <li><a href="{{ url_for('profile_page', target_id=person.id) }}">{{ person.nickname }}</a></li>
+    {% else %}
+    <li>{{ '本页没有记录' if result.page > 1 else '暂无' ~ label }}。</li>
+    {% endfor %}
+  </ul>
+  {% if result.page > 1 or result.total > result.page_size %}
+  <nav aria-label="{{ label }}列表分页">
+    {% if result.page > 1 %}<a rel="prev" href="{{ page_link(section, result.page - 1) }}">上一页</a>{% endif %}
+    <span>第 {{ result.page }} 页</span>
+    {% if result.page * result.page_size < result.total %}<a rel="next" href="{{ page_link(section, result.page + 1) }}">下一页</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endmacro %}
 {% block content %}<h1>{{ profile.nickname }}</h1><p>@{{ profile.username }} · 关注 {{ profile.following_count }} 人 · 粉丝 {{ profile.follower_count }} 人</p>
 {% if current_user and current_user.id != profile.id %}<form method="post" action="{{ url_for('follow_page', target_id=profile.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="{{ 'unfollow' if profile.is_following else 'follow' }}"><button type="submit">{{ '取消关注' if profile.is_following else '关注' }}</button></form>{% endif %}
 <h2>创建的片单</h2><ul>{% for collection in collections %}<li><a href="{{ url_for('collection_page', collection_id=collection.id) }}">{{ collection.title }}</a></li>{% else %}<li>暂无片单。</li>{% endfor %}</ul>
-<h2>关注列表</h2><ul>{% for person in following %}<li><a href="{{ url_for('profile_page', target_id=person.id) }}">{{ person.nickname }}</a></li>{% else %}<li>暂无关注。</li>{% endfor %}</ul>
-<h2>粉丝列表</h2><ul>{% for person in followers %}<li><a href="{{ url_for('profile_page', target_id=person.id) }}">{{ person.nickname }}</a></li>{% else %}<li>暂无粉丝。</li>{% endfor %}</ul>{% endblock %}
+{{ people_list('following', '关注', following) }}
+{{ people_list('followers', '粉丝', followers) }}
+{% endblock %}

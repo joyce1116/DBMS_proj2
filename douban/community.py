@@ -152,9 +152,12 @@ def profile(connection, user_id, viewer_id=None):
     return encoded(row)
 
 
-def list_users(connection, *, viewer_id=None, limit=20):
+def list_users(connection, *, viewer_id=None, page=1, page_size=20):
+    total = connection.execute("SELECT count(*) FROM users").fetchone()[0]
     with connection.cursor(row_factory=dict_row) as cursor:
-        return [encoded(row) for row in cursor.execute(PROFILE_SELECT + " ORDER BY u.id LIMIT %s", (viewer_id, limit)).fetchall()]
+        rows = cursor.execute(PROFILE_SELECT + " ORDER BY u.id LIMIT %s OFFSET %s",
+                              (viewer_id, page_size, (page - 1) * page_size)).fetchall()
+    return {"items": [encoded(row) for row in rows], "total": total, "page": page, "page_size": page_size}
 
 
 def follow(connection, user_id, target_id, *, remove=False):
@@ -174,15 +177,19 @@ def follow(connection, user_id, target_id, *, remove=False):
         raise BusinessError("已经关注该用户", 409) from None
 
 
-def connections(connection, user_id, *, followers=False, limit=20):
-    profile(connection, user_id)
+def connections(connection, user, *, followers=False, page=1, page_size=20):
+    """复用用户资料中的关注数和粉丝数，按关系建立时间分页。"""
     if followers:
         join, clause = "u.id = f.follower_id", "f.followed_id = %s"
+        total = user["follower_count"]
     else:
         join, clause = "u.id = f.followed_id", "f.follower_id = %s"
+        total = user["following_count"]
     with connection.cursor(row_factory=dict_row) as cursor:
-        rows = cursor.execute("SELECT u.id, u.username, u.nickname FROM follows f JOIN users u ON " + join + " WHERE " + clause + " ORDER BY f.created_at DESC, u.id LIMIT %s", (user_id, limit)).fetchall()
-    return rows
+        rows = cursor.execute("SELECT u.id, u.username, u.nickname FROM follows f JOIN users u ON " + join +
+                              " WHERE " + clause + " ORDER BY f.created_at DESC, u.id LIMIT %s OFFSET %s",
+                              (user["id"], page_size, (page - 1) * page_size)).fetchall()
+    return {"items": rows, "total": total, "page": page, "page_size": page_size}
 
 
 def feed(connection, user_id, *, limit=20):

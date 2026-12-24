@@ -80,13 +80,12 @@ li{margin:4px 0}
 <h2>一　校验样本并启动服务</h2>
 <article>
 <h3><span>01</span>在 PowerShell 中检查环境与样本</h3>
-<p>按 <code>Win + R</code>，输入 <code>powershell</code> 并回车。以下命令使用本机项目已有的 Python 环境。第 01 至 03 步在同一个 PowerShell 窗口中执行。</p>
-<div class="snippet"><div>PowerShell · 进入项目</div><pre>Set-Location 'D:\DBMS\project2'
-$py = (Resolve-Path '.\*\Scripts\python.exe').Path
+<p>在文件资源管理器中打开项目根目录，确认能看到 <code>douban</code>、<code>requirements.txt</code> 和 <code>schema.sql</code>。在地址栏输入 <code>powershell</code> 并回车。第 01 至 03 步在同一个窗口中执行。命令优先使用项目的 <code>.venv</code>，否则使用当前环境的 <code>python</code>。</p>
+<div class="snippet"><div>PowerShell · 项目根目录</div><pre>$py = if (Test-Path -LiteralPath '.\.venv\Scripts\python.exe' -PathType Leaf) { '.\.venv\Scripts\python.exe' } else { 'python' }
 &amp; $py --version
 Get-Service -Name '*postgres*'
 &amp; $py -B -m douban check --input data/movies.json</pre></div>
-<p class="expect">PostgreSQL 服务状态为 <b>Running</b>。数据检查通过，含 10 部电影、20 条示例短评。</p>
+<p class="expect">使用 Windows 服务时，PostgreSQL 状态应为 <b>Running</b>。使用 Docker 时请确认数据库容器正在运行。数据检查通过，含 10 部电影、20 条示例短评。</p>
 </article>
 <article>
 <h3><span>02</span>初始化并重复导入</h3>
@@ -99,7 +98,7 @@ Get-Service -Name '*postgres*'
 </article>
 <details>
 <summary>可选 · 同时保留自动测试结果</summary>
-<p>在启动服务前执行。输出末尾应出现 <code>Ran 92 tests</code> 和 <code>OK</code>。记录实际数量、耗时以及失败或跳过情况，单独保存终端截图。</p>
+<p>在启动服务前执行。输出末尾应出现 <code>Ran 96 tests</code> 和 <code>OK</code>。记录实际数量、耗时以及失败或跳过情况，单独保存终端截图。</p>
 <div class="snippet"><div>PowerShell · 全量回归</div><pre>&amp; $py -B -m unittest discover -s tests -v</pre></div>
 </details>
 <article>
@@ -176,9 +175,8 @@ WHERE m.source_subject_id = '1292052';</pre></div>
 </article>
 <details>
 <summary>没有 pgAdmin 时，用第二个 PowerShell 窗口查询同一视图</summary>
-<p>启动服务的窗口保持运行。在新 PowerShell 窗口中执行下列只读查询。截取列名和数据即可。</p>
-<div class="snippet"><div>PowerShell · 直接读取 PostgreSQL</div><pre>Set-Location 'D:\DBMS\project2'
-$py = (Resolve-Path '.\*\Scripts\python.exe').Path
+<p>保持服务窗口运行。按第 01 步的方法在项目根目录另开 PowerShell 窗口，执行下列只读查询。截取列名和数据即可。</p>
+<div class="snippet"><div>PowerShell · 直接读取 PostgreSQL</div><pre>$py = if (Test-Path -LiteralPath '.\.venv\Scripts\python.exe' -PathType Leaf) { '.\.venv\Scripts\python.exe' } else { 'python' }
 @'
 from douban.database import connect
 with connect(read_only=True) as db:
@@ -243,9 +241,8 @@ WHERE user_id = (SELECT id FROM users WHERE username = 'demo_a')
 </article>
 <details>
 <summary>常见运行问题与处理方法</summary>
-<p><b>新开 PowerShell 后命令无法执行。</b>先重新执行第 01 步，设置项目路径和 Python 解释器变量。若换到新环境，可在已选择的 Python 环境中先运行以下命令。</p>
-<div class="snippet"><div>PowerShell · 已进入项目目录</div><pre>python -m pip install -r requirements.txt
-$py = (Get-Command python).Source</pre></div>
+<p><b>新开 PowerShell 后命令无法执行。</b>确认窗口位于项目根目录，重新执行第 01 步的第一行设置 <code>$py</code>。如果缺少依赖，用同一个解释器安装后再执行检查。</p>
+<div class="snippet"><div>PowerShell · 项目根目录</div><pre>&amp; $py -m pip install -r requirements.txt</pre></div>
 <p><b>端口占用。</b>将启动命令末尾的 5000 改为 5050，并手动访问 <code>http://127.0.0.1:5050/</code>，其余链接也改用同一端口。</p>
 <p><b>数据库连接失败。</b>确认 Windows 服务中的 PostgreSQL 处于运行状态，核对项目数据库名称、端口和登录配置。健康检查通过后再继续。</p>
 <p><b>两个窗口显示相同昵称。</b>分别使用普通窗口与隐私窗口。登录后刷新旧标签页，避免继续提交登录前的表单。</p>

@@ -29,6 +29,14 @@ def configure_community(app, database, integer_argument):
     def limit():
         return integer_argument("limit", 20, 1, 100)
 
+    def page(name="page"):
+        return integer_argument(name, 1, 1, 1_000_000)
+
+    def user_pagination():
+        # 兼容原接口的 limit，优先使用与电影列表一致的 page_size。
+        size = integer_argument("page_size", 20, 1, 100) if "page_size" in request.args else limit()
+        return {"page": page(), "page_size": size}
+
     @app.get("/api/collections")
     def api_collections():
         owner = integer_argument("owner_id", 1, 1, 9223372036854775807) if "owner_id" in request.args else None
@@ -76,7 +84,7 @@ def configure_community(app, database, integer_argument):
 
     @app.get("/api/users")
     def api_users():
-        return jsonify({"items": model.list_users(database(), viewer_id=viewer(), limit=limit())})
+        return jsonify(model.list_users(database(), viewer_id=viewer(), **user_pagination()))
 
     @app.get("/api/users/<int:target_id>")
     def api_profile(target_id):
@@ -91,11 +99,13 @@ def configure_community(app, database, integer_argument):
 
     @app.get("/api/users/<int:target_id>/following")
     def api_following(target_id):
-        return jsonify({"items": model.connections(database(), target_id, limit=limit())})
+        target = model.profile(database(), target_id)
+        return jsonify(model.connections(database(), target, **user_pagination()))
 
     @app.get("/api/users/<int:target_id>/followers")
     def api_followers(target_id):
-        return jsonify({"items": model.connections(database(), target_id, followers=True, limit=limit())})
+        target = model.profile(database(), target_id)
+        return jsonify(model.connections(database(), target, followers=True, **user_pagination()))
 
     @app.get("/api/feed")
     def api_feed():
@@ -160,12 +170,13 @@ def configure_community(app, database, integer_argument):
 
     @app.get("/users/<int:target_id>")
     def profile_page(target_id):
-        return render_template("profile.html", profile=model.profile(database(), target_id, viewer()),
-                               following=model.connections(database(), target_id, limit=100),
-                               followers=model.connections(database(), target_id, followers=True, limit=100),
+        target = model.profile(database(), target_id, viewer())
+        return render_template("profile.html", profile=target,
+                               following=model.connections(database(), target, page=page("following_page"), page_size=100),
+                               followers=model.connections(database(), target, followers=True, page=page("followers_page"), page_size=100),
                                collections=model.list_collections(database(), owner_id=target_id, limit=100))
 
     @app.get("/community")
     def community_page():
-        return render_template("community.html", people=model.list_users(database(), viewer_id=viewer(), limit=100),
+        return render_template("community.html", people=model.list_users(database(), viewer_id=viewer(), page=page(), page_size=100),
                                activities=model.feed(database(), viewer(), limit=100) if viewer() else [])

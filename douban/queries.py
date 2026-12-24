@@ -88,7 +88,12 @@ def rankings(connection, *, basis="local", limit=20) -> dict:
     if basis not in ("local", "source") or not 1 <= limit <= 100:
         raise QueryError("basis 需为 local 或 source，limit 需为 1～100")
     if basis == "local":
-        suffix = " WHERE s.rating_count > 0 ORDER BY s.average_rating DESC, s.rating_count DESC, m.id LIMIT %s"
+        # 视图的展示均分已舍入。用同一行的星级人数还原总星数，按 NUMERIC 均分排序。
+        suffix = """
+            WHERE s.rating_count > 0
+            ORDER BY (s.star_1::numeric + 2 * s.star_2 + 3 * s.star_3 + 4 * s.star_4 + 5 * s.star_5)
+                     / s.rating_count DESC, s.rating_count DESC, m.id
+            LIMIT %s"""
     else:
         suffix = " WHERE m.source_rating_count > 0 ORDER BY m.source_average DESC, m.source_rating_count DESC, m.id LIMIT %s"
     with connection.cursor(row_factory=dict_row) as cursor:
