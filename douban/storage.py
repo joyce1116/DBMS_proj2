@@ -51,14 +51,7 @@ def _named_entity(connection, table: str, name: str) -> int:
 
 def import_dataset(connection, document: object) -> dict:
     cleaned = validate_dataset(document)
-    comment_owners = {}
-    for movie in cleaned["items"]:
-        for comment in movie["sample_comments"]:
-            cid = comment["source_comment_id"]
-            owner = movie["source_subject_id"]
-            if cid in comment_owners and comment_owners[cid] != owner:
-                raise DataError(f"来源短评 {cid} 同时出现在不同电影中")
-            comment_owners[cid] = owner
+    comments_processed = 0
     with connection.transaction():
         connection.execute("SELECT pg_advisory_xact_lock(hashtext(current_schema()), hashtext('new_douban_import'))")
         for movie in cleaned["items"]:
@@ -94,7 +87,8 @@ def import_dataset(connection, document: object) -> dict:
                 ).fetchone()
                 if row is None:
                     raise DataError(f"来源短评 {comment['source_comment_id']} 已属于其他电影，整批导入已回滚")
-    return {"movies_processed": len(cleaned["items"]), "comments_processed": len(comment_owners)}
+                comments_processed += 1
+    return {"movies_processed": len(cleaned["items"]), "comments_processed": comments_processed}
 
 
 def database_counts(connection) -> dict:

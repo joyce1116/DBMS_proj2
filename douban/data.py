@@ -109,11 +109,17 @@ def clean_dataset(items: object) -> dict:
     if not isinstance(items, list) or not items:
         raise DataError("数据集必须包含至少一部电影")
     movies: dict[str, dict] = {}
+    comment_owners: dict[str, str] = {}
     for raw in items:
         movie = clean_movie(raw)
         sid = movie["source_subject_id"]
         if sid in movies and movies[sid] != movie:
             raise DataError(f"电影 {sid} 存在冲突记录")
+        for comment in movie["sample_comments"]:
+            cid = comment["source_comment_id"]
+            owner = comment_owners.setdefault(cid, sid)
+            if owner != sid:
+                raise DataError(f"来源短评 {cid} 同时出现在电影 {owner} 和 {sid} 中")
         movies[sid] = movie
     return {"schema_version": 1, "items": list(movies.values())}
 

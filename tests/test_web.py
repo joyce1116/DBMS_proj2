@@ -77,6 +77,16 @@ class WebTests(PostgresCase):
         scores = [movie["source_rating"]["average"] for movie in source["items"]]
         self.assertEqual(scores, sorted(scores, reverse=True))
 
+    def test_empty_ranking_message_matches_basis(self):
+        self.execute("UPDATE movies SET source_rating_count = 0")
+        for basis, expected in (("local", "暂无本站评分。"), ("source", "暂无豆瓣来源评分。")):
+            with self.subTest(basis=basis):
+                params = {"basis": basis}
+                self.assertEqual(self.client.get("/api/rankings", query_string=params).json["items"], [])
+                page = self.client.get("/rankings", query_string=params)
+                self.assertEqual(page.status_code, 200)
+                self.assertEqual(BeautifulSoup(page.text, "html.parser").select_one("ol").get_text(strip=True), expected)
+
     def test_local_ranking_ties_and_detail_statistics(self):
         first = self.execute("INSERT INTO users (username, password_hash, nickname) VALUES ('alice', 'test_hash', '甲') RETURNING id").fetchone()[0]
         second = self.execute("INSERT INTO users (username, password_hash, nickname) VALUES ('bob', 'test_hash', '乙') RETURNING id").fetchone()[0]

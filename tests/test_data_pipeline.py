@@ -85,6 +85,15 @@ class CleaningTests(unittest.TestCase):
         with self.assertRaises(DataError):
             clean_movie(first)
 
+    def test_comment_id_cannot_belong_to_two_movies(self):
+        first = movie()
+        second = parse_movie_html(HTML.replace("100001", "100002"), "100002")
+        # 同一编号即使正文一致，也只能引用一部电影。
+        for content in (first["sample_comments"][0]["content"], "另一条正文"):
+            second["sample_comments"][0]["content"] = content
+            with self.subTest(content=content), self.assertRaisesRegex(DataError, "200001.*100001.*100002"):
+                validate_dataset({"schema_version": 1, "items": [first, second]})
+
     def test_missing_required_fields(self):
         for field in ("title", "year", "directors", "tags", "summary", "source_rating", "sample_comments"):
             value = movie()
@@ -223,8 +232,10 @@ class CommandTests(unittest.TestCase):
     def test_ten_html_files_to_json(self):
         source = self.root / "html"
         source.mkdir()
-        for value in range(100001, 100011):
-            (source / f"{value}.html").write_text(HTML.replace("100001", str(value)), encoding="utf-8")
+        for index, value in enumerate(range(100001, 100011)):
+            html = HTML.replace("100001", str(value))
+            html = html.replace("200001", str(200001 + 2 * index)).replace("200002", str(200002 + 2 * index))
+            (source / f"{value}.html").write_text(html, encoding="utf-8")
         target = self.root / "movies.json"
         status, message = self.run_command(["parse-html", "--input", str(source), "--output", str(target)])
         self.assertEqual(status, 0, message)
@@ -232,6 +243,27 @@ class CommandTests(unittest.TestCase):
         document = json.loads(target.read_text(encoding="utf-8"))
         self.assertEqual(len(document["items"]), 10)
         self.assertEqual(len({item["source_subject_id"] for item in document["items"]}), 10)
+        comment_ids = {c["source_comment_id"] for item in document["items"] for c in item["sample_comments"]}
+        self.assertEqual(len(comment_ids), 20)
+
+    def test_cross_movie_comment_conflict_preserves_output(self):
+        source = self.root / "html"
+        source.mkdir()
+        for sid in ("100001", "100002"):
+            (source / f"{sid}.html").write_text(HTML.replace("100001", sid), encoding="utf-8")
+        target = self.root / "movies.json"
+        write_dataset(clean_dataset([movie()]), target)
+        original = target.read_bytes()
+        status, message = self.run_command(["parse-html", "--input", str(source), "--output", str(target)])
+        self.assertEqual(status, 1)
+        self.assertIn("200001", message)
+        self.assertEqual(target.read_bytes(), original)
+        invalid = self.root / "invalid.json"
+        second = parse_movie_html((source / "100002.html").read_text(encoding="utf-8"), "100002")
+        invalid.write_text(json.dumps({"schema_version": 1, "items": [movie(), second]}), encoding="utf-8")
+        status, message = self.run_command(["check", "--input", str(invalid)])
+        self.assertEqual(status, 1)
+        self.assertIn("200001", message)
 
     def test_failed_batch_preserves_existing_file(self):
         target = self.root / "movies.json"
