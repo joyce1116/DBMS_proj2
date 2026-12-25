@@ -89,7 +89,7 @@ PGPASSWORD=replace_with_your_password
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-完整运行应显示 `Ran 96 tests` 和 `OK`，没有跳过项。数据库测试在独立模式内执行，结束时回滚。如果出现 `skipped`，请检查数据库连接配置。手工测试可在浏览器中打开本地的 [tests/manual.html](tests/manual.html)，按步骤核对输入、预期结果和数据库查询。
+全量测试共 100 项，其中社区测试 22 项。全部通过时，终端显示 `Ran 100 tests` 和 `OK`，无跳过项。数据库测试在独立模式内执行，结束时回滚。如果出现 `skipped`，请检查数据库连接配置。手工测试可在浏览器中打开本地的 [tests/manual.html](tests/manual.html)，按步骤核对输入、预期结果和数据库查询。
 
 ## 重新生成样本（可选）
 

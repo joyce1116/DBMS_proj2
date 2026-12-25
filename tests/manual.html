@@ -98,7 +98,7 @@ Get-Service -Name '*postgres*'
 </article>
 <details>
 <summary>可选 · 同时保留自动测试结果</summary>
-<p>在启动服务前执行。输出末尾应出现 <code>Ran 96 tests</code> 和 <code>OK</code>。记录实际数量、耗时以及失败或跳过情况，单独保存终端截图。</p>
+<p>在启动服务前执行。全量测试共 100 项，其中社区测试 22 项。输出末尾应出现 <code>Ran 100 tests</code> 和 <code>OK</code>。记录实际数量、耗时以及失败或跳过情况，单独保存终端截图。</p>
 <div class="snippet"><div>PowerShell · 全量回归</div><pre>&amp; $py -B -m unittest discover -s tests -v</pre></div>
 </details>
 <article>
