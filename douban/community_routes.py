@@ -32,7 +32,7 @@ def configure_community(app, database, integer_argument):
     def page(name="page"):
         return integer_argument(name, 1, 1, 1_000_000)
 
-    def user_pagination():
+    def api_pagination():
         # 兼容原接口的 limit，优先使用与电影列表一致的 page_size。
         size = integer_argument("page_size", 20, 1, 100) if "page_size" in request.args else limit()
         return {"page": page(), "page_size": size}
@@ -40,7 +40,7 @@ def configure_community(app, database, integer_argument):
     @app.get("/api/collections")
     def api_collections():
         owner = integer_argument("owner_id", 1, 1, 9223372036854775807) if "owner_id" in request.args else None
-        return jsonify({"items": model.list_collections(database(), owner_id=owner, limit=limit())})
+        return jsonify(model.list_collections(database(), owner_id=owner, **api_pagination()))
 
     @app.post("/api/collections")
     def api_create_collection():
@@ -84,7 +84,7 @@ def configure_community(app, database, integer_argument):
 
     @app.get("/api/users")
     def api_users():
-        return jsonify(model.list_users(database(), viewer_id=viewer(), **user_pagination()))
+        return jsonify(model.list_users(database(), viewer_id=viewer(), **api_pagination()))
 
     @app.get("/api/users/<int:target_id>")
     def api_profile(target_id):
@@ -100,12 +100,12 @@ def configure_community(app, database, integer_argument):
     @app.get("/api/users/<int:target_id>/following")
     def api_following(target_id):
         target = model.profile(database(), target_id)
-        return jsonify(model.connections(database(), target, **user_pagination()))
+        return jsonify(model.connections(database(), target, **api_pagination()))
 
     @app.get("/api/users/<int:target_id>/followers")
     def api_followers(target_id):
         target = model.profile(database(), target_id)
-        return jsonify(model.connections(database(), target, followers=True, **user_pagination()))
+        return jsonify(model.connections(database(), target, followers=True, **api_pagination()))
 
     @app.get("/api/feed")
     def api_feed():
@@ -116,12 +116,14 @@ def configure_community(app, database, integer_argument):
         if request.method == "POST":
             item = model.create_collection(database(), user_id(), {"title": request.form.get("title", ""), "description": request.form.get("description", "")})
             return redirect(url_for("collection_page", collection_id=item["id"]), code=303)
-        return render_template("collections.html", collections=model.list_collections(database(), limit=100))
+        return render_template("collections.html", collections=model.list_collections(database(), page=page(), page_size=100))
 
     @app.get("/collections/<int:collection_id>")
     def collection_page(collection_id):
         collection = model.get_collection(database(), collection_id)
-        movies = list_movies(database(), page_size=100)["items"] if collection["owner_id"] == viewer() else []
+        movies = None
+        if collection["owner_id"] == viewer():
+            movies = list_movies(database(), page=page("movies_page"), page_size=100)
         return render_template("collection.html", collection=collection, movies=movies)
 
     @app.post("/collections/<int:collection_id>/edit")
@@ -136,11 +138,13 @@ def configure_community(app, database, integer_argument):
 
     @app.post("/collections/<int:collection_id>/items")
     def item_add_page(collection_id):
+        movies_page = page("movies_page")
         raw = request.form.get("movie_id", "")
         if not raw.isascii() or not raw.isdigit() or len(raw) > 19:
             raise BusinessError("电影 ID 不合法")
         model.add_item(database(), user_id(), collection_id, {"movie_id": int(raw), "recommendation": request.form.get("recommendation", "")})
-        return redirect(url_for("collection_page", collection_id=collection_id), code=303)
+        return redirect(url_for("collection_page", collection_id=collection_id,
+                                movies_page=movies_page if movies_page > 1 else None), code=303)
 
     @app.post("/collections/<int:collection_id>/items/<int:movie_id>/edit")
     def item_edit_page(collection_id, movie_id):
@@ -174,7 +178,8 @@ def configure_community(app, database, integer_argument):
         return render_template("profile.html", profile=target,
                                following=model.connections(database(), target, page=page("following_page"), page_size=100),
                                followers=model.connections(database(), target, followers=True, page=page("followers_page"), page_size=100),
-                               collections=model.list_collections(database(), owner_id=target_id, limit=100))
+                               collections=model.list_collections(database(), owner_id=target_id,
+                                                                  page=page("collections_page"), page_size=100))
 
     @app.get("/community")
     def community_page():

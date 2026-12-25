@@ -31,14 +31,16 @@ def collection_fields(payload, previous=None):
             text(payload.get("description", previous["description"]), "片单简介", 2000))
 
 
-def list_collections(connection, *, owner_id=None, limit=20):
+def list_collections(connection, *, owner_id=None, page=1, page_size=20):
     where, params = (" WHERE c.owner_id = %s", [owner_id]) if owner_id is not None else ("", [])
+    total = connection.execute("SELECT count(*) FROM collections c" + where, params).fetchone()[0]
     with connection.cursor(row_factory=dict_row) as cursor:
         rows = cursor.execute("""SELECT c.*, u.nickname AS owner_nickname,
             (SELECT count(*) FROM collection_items ci WHERE ci.collection_id = c.id) AS item_count
             FROM collections c JOIN users u ON u.id = c.owner_id""" + where +
-            " ORDER BY c.created_at DESC, c.id DESC LIMIT %s", [*params, limit]).fetchall()
-    return [encoded(row) for row in rows]
+            " ORDER BY c.created_at DESC, c.id DESC LIMIT %s OFFSET %s",
+            [*params, page_size, (page - 1) * page_size]).fetchall()
+    return {"items": [encoded(row) for row in rows], "total": total, "page": page, "page_size": page_size}
 
 
 def get_collection(connection, collection_id):

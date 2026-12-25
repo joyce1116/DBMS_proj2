@@ -1,0 +1,9 @@
+{% macro pagination(result, label) %}
+{% if result.page > 1 or result.total > result.page_size %}
+<nav aria-label="{{ label }}分页">
+  {% if result.page > 1 %}<a rel="prev" href="{{ caller(result.page - 1) }}">上一页</a>{% endif %}
+  <span>第 {{ result.page }} 页</span>
+  {% if result.page * result.page_size < result.total %}<a rel="next" href="{{ caller(result.page + 1) }}">下一页</a>{% endif %}
+</nav>
+{% endif %}
+{% endmacro %}

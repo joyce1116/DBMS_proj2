@@ -72,6 +72,102 @@ class CommunityTests(PostgresCase):
                 self.assertEqual(self.write(method, path, body, self.other).status_code, 403)
         self.assertEqual(self.guest.get(f"/api/collections/{cid}").json["title"], "测试片单")
 
+    def create_many_collections(self):
+        self.execute("""INSERT INTO collections (owner_id, title)
+                        SELECT %s, '片单' || i FROM generate_series(1, 101) i""", (self.ids[0],))
+        return [row[0] for row in self.execute("SELECT id FROM collections ORDER BY id DESC")]
+
+    def test_collection_api_pagination_and_owner_filter(self):
+        ids = self.create_many_collections()
+        other = self.collection(self.other)
+        self.assertEqual(len(self.guest.get("/api/collections").json["items"]), 20)
+        for filters, expected in [({}, [other, *ids]), ({"owner_id": self.ids[0]}, ids)]:
+            with self.subTest(filters=filters):
+                def fetch(**params):
+                    return self.guest.get("/api/collections", query_string={**filters, **params}).json
+
+                first = fetch(limit=100)
+                second = fetch(page=2, page_size=100, limit=1)
+                self.assertEqual((first["page"], first["page_size"], first["total"]), (1, 100, len(expected)))
+                self.assertEqual((second["page"], second["page_size"], second["total"]), (2, 100, len(expected)))
+                self.assertEqual([item["id"] for item in first["items"]], expected[:100])
+                self.assertEqual([item["id"] for item in second["items"]], expected[100:])
+                self.assertEqual(fetch(page=2, limit=100), second)
+                self.assertEqual(fetch(page=3, page_size=100)["items"], [])
+
+    def test_public_and_profile_collection_navigation(self):
+        ids = self.create_many_collections()
+        self.create_large_network()
+
+        def page(url):
+            response = self.guest.get(url)
+            self.assertEqual(response.status_code, 200)
+            return BeautifulSoup(response.text, "html.parser")
+
+        def links(doc):
+            return [a["href"] for a in doc.select("#collections li a:first-child")]
+
+        def check_navigation(path):
+            first = page(path)
+            self.assertEqual(links(first), [f"/collections/{cid}" for cid in ids[:100]])
+            last = page(first.select_one('#collections a[rel="next"]')["href"])
+            self.assertEqual(links(last), [f"/collections/{ids[-1]}"])
+            self.assertIsNone(last.select_one('#collections a[rel="next"]'))
+            back = page(last.select_one('#collections a[rel="prev"]')["href"])
+            self.assertEqual(links(back), links(first))
+            return last
+
+        check_navigation("/collections")
+        last = check_navigation(f"/users/{self.ids[0]}?following_page=2&followers_page=2")
+        for section in ("following", "followers"):
+            self.assertEqual(len(last.select(f"#{section} li a")), 1)
+            previous = page(last.select_one(f'#{section} a[rel="prev"]')["href"])
+            self.assertEqual(links(previous), links(last))
+
+    def test_collection_movie_selector_add_from_second_page(self):
+        cid = self.collection()
+        self.execute("""INSERT INTO movies (source_subject_id, source_url, title, release_year, summary,
+                                           source_average, source_rating_count)
+                        SELECT i::text, 'https://movie.douban.com/subject/' || i || '/', '电影' || i,
+                               2020, '简介', 0, 0 FROM generate_series(900000001, 900000091) i""")
+        ids = [row[0] for row in self.execute("SELECT id FROM movies ORDER BY id")]
+        url = f"/collections/{cid}"
+        first = BeautifulSoup(self.client.get(url).text, "html.parser")
+        self.assertEqual([int(o["value"]) for o in first.select("#movies option")], ids[:100])
+        next_url = first.select_one('#movies a[rel="next"]')["href"]
+        second = BeautifulSoup(self.client.get(next_url).text, "html.parser")
+        self.assertEqual([int(o["value"]) for o in second.select("#movies option")], ids[100:])
+        self.assertIsNone(second.select_one('#movies a[rel="next"]'))
+        self.assertIsNotNone(second.select_one('#movies a[rel="prev"]'))
+        form = second.select_one("#movies form")
+        response = self.client.post(form["action"], data={
+            "csrf_token": form.select_one('[name="csrf_token"]')["value"],
+            "movie_id": form.select_one("option")["value"], "recommendation": "第二页推荐",
+        }, follow_redirects=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.request.args["movies_page"], "2")
+        self.assertIn("第二页推荐", response.text)
+        items = self.guest.get(f"/api/collections/{cid}").json["items"]
+        self.assertEqual([item["movie_id"] for item in items], [ids[-1]])
+        self.assertNotIn('name="movie_id"', self.other.get(next_url).text)
+
+    def test_collection_page_validation_and_empty_lists(self):
+        self.assertEqual(self.guest.get("/api/collections").json,
+                         {"items": [], "page": 1, "page_size": 20, "total": 0})
+        self.assertIn("暂无片单", self.guest.get("/collections").text)
+        cid = self.collection()
+        for path in ("/api/collections?page=0", "/api/collections?page_size=101", "/api/collections?limit=0",
+                     "/collections?page=x", f"/users/{self.ids[0]}?collections_page=-1",
+                     f"/collections/{cid}?movies_page=1000001"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 400)
+        for path in ("/collections?page=2", f"/users/{self.ids[0]}?collections_page=2",
+                     f"/collections/{cid}?movies_page=2"):
+            with self.subTest(path=path):
+                doc = BeautifulSoup(self.client.get(path).text, "html.parser")
+                self.assertIn("本页没有记录", doc.text)
+                self.assertIsNotNone(doc.select_one('a[rel="prev"]'))
+
     def test_collection_validation_duplicates_and_missing_items(self):
         for body in ({}, {"title": " "}, {"title": "x" * 101}, {"title": "a", "description": "x" * 2001}, {"title": "a", "owner_id": self.ids[1]}):
             self.assertEqual(self.write("POST", "/api/collections", body).status_code, 400)
